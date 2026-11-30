@@ -2,7 +2,10 @@
 python leaning app like doulingo
 
 !! credits to this guy: @sanidhyy | duolingo-clone !!
-
+- the ideas and cute charactor image
+- some code feature
+- design
+<https://github.com/sanidhyy/duolingo-clone>
 ************************************************
 
 easily understand python
@@ -57,9 +60,7 @@ Learner progress is stored in `storage/lingo.json` and is created on first use. 
 
 ## Notes
 
-- There are no accounts: every visitor shares the guest learner profile, matching the original demo.
-- Payments are intentionally not connected to Stripe; the Shop's Pro button is a clearly labelled local demo toggle.
-- The leaderboard lists the guest learner alongside a few sample rivals so it has something to show.
+- since it was Reverse engineered by AI there some limited feature
 
 
 
