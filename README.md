@@ -1,4 +1,21 @@
-# Lingo (Rust)
+# Pyko (Rust)
+
+
+python leaning app like doulingo
+
+credits to this guy: sanidhyy | duolingo-clone
+************************************************
+
+- easily understand python
+- pre view: <https://pyko.onrender.com/>
+
+************************************************
+
+!! only Thai languge version avalable !!
+
+since i make it public sooo... build it your self!
+
+*************************************************
 
 A self-contained Duolingo-style learning website rebuilt in Rust. It serves a login-free Python course with 15 Thai-language lessons (3 questions each, with code samples) plus a built-in Mac-style terminal where learners can run real Python in the browser. It also has XP, hearts, progress, leaderboard, quests, a shop and a local Pro demo toggle.
 
