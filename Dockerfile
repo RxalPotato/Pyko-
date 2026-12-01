@@ -18,8 +18,8 @@ RUN mkdir -p /app/storage
 # Binding loopback (the local default) would be unreachable from outside the
 # container, so the image listens on every interface. PORT is honoured too, for
 # hosts such as Render that inject it.
-ENV BIND_ADDR=0.0.0.0 \
-    PORT=8000
+ENV BIND_ADDR=0.0.0.0
+ENV PORT=8000
 EXPOSE 8000
 
 CMD ["lingo"]
