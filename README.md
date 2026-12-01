@@ -28,7 +28,7 @@ I dont want to fix it cuz i still have no passion :]
 
 A self-contained Duolingo-style learning website rebuilt in Rust. It serves a login-free Python course with 15 Thai-language multiple-choice lessons, plus XP, hearts, progress, leaderboard, quests, a shop and a local Pro demo toggle.
 
-The original PHP version is kept for reference in `legacy-php/`; the Rust server in `src/` is the app.
+the Rust server in `src/` is the app.
 
 ## Requirements
 
