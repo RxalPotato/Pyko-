@@ -92,3 +92,7 @@ On any host without persistent storage (including Render's free plan) progress r
 - Payments are intentionally not connected to Stripe; the Shop's Pro button is a clearly labelled local demo toggle.
 - The leaderboard lists the guest learner alongside a few sample rivals so it has something to show.
 - The terminal runs Python entirely in the browser with Pyodide (`public/pyodide`, about 13 MB). No Python install and no server execution: `input()` opens a browser prompt. The first run loads the interpreter, which takes a few seconds.
+
+## Terms
+- 1. no selling
+- 2. use in good way (for uducation)
