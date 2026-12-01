@@ -2,7 +2,7 @@
 
 A self-contained Duolingo-style learning website rebuilt in Rust. It serves a login-free Python course with 15 Thai-language lessons (3 questions each, with code samples) plus a built-in Mac-style terminal where learners can run real Python in the browser. It also has XP, hearts, progress, leaderboard, quests, a shop and a local Pro demo toggle.
 
-The original PHP version is kept for reference in `legacy-php/`; the Rust server in `src/` is the app.
+The Rust server in `src/` is the app; it has no runtime dependency beyond the standard library and three small crates.
 
 ## Requirements
 
@@ -22,24 +22,40 @@ To use another port, pass it as an argument or set `PORT`:
 cargo run --release -- 8080
 ```
 
-The server listens on `127.0.0.1` unless `BIND_ADDR` says otherwise; `BIND_ADDR=0.0.0.0 cargo run --release` makes it reachable from other machines.
+The server listens on `127.0.0.1` locally, and on `0.0.0.0` whenever `PORT` is set (hosts such as Render set it). `BIND_ADDR` overrides either case, e.g. `BIND_ADDR=0.0.0.0 cargo run --release`.
 
 Learner progress is stored in `storage/lingo.json` and is created on first use. Delete that file while the server is stopped to reset progress.
 
 ## Deploy
 
-`Dockerfile` builds the server and serves it on port 8000, listening on all interfaces:
+### Render (native Rust runtime)
+
+`render.yaml` describes the service Render runs, with no container involved:
+
+| Setting | Value |
+| --- | --- |
+| Runtime | Rust (`cargo` is preinstalled) |
+| Build command | `cargo build --release --locked` |
+| Start command | `./target/release/lingo` |
+| Health check path | `/` |
+| Env vars | `BIND_ADDR=0.0.0.0` (optional; a set `PORT` already binds every interface) |
+
+Push the repository to GitHub, then either choose **New → Blueprint** (Render reads `render.yaml`) or make a **Web Service** with the settings above. Render injects `PORT` (10000 by default) and the app prints `Lingo is running at http://0.0.0.0:10000`.
+
+The binary resolves `public/` and `storage/` from the directory it was compiled in, so build and run both happen at the repository root — that is also why a static host cannot serve this app.
+
+### Docker (other hosts)
+
+`Dockerfile` builds the same binary into a Debian image on port 8000, listening on all interfaces:
 
 ```bash
 docker build -t lingo .
 docker run -p 8000:8000 lingo
 ```
 
-The `PORT` variable is honoured (`docker run -e PORT=8080 -p 8080:8080 lingo`), so hosts that inject a port work unchanged.
+`PORT` is honoured there too (`docker run -e PORT=8080 -p 8080:8080 lingo`), so container hosts such as Fly.io, Railway or a VPS work unchanged.
 
-`render.yaml` is a [Render](https://render.com) blueprint: push this repository to GitHub, choose **New → Blueprint**, and Render builds the Dockerfile and gives you a public `https://<name>.onrender.com` link. Any other host that runs a container (Fly.io, Railway, a VPS with Docker) works the same way; a static host cannot run this app because it is a Rust server.
-
-Progress lives in `/app/storage` inside the container. On a host without a persistent volume (including Render's free plan) it resets whenever the service restarts or redeploys; mount a volume at `/app/storage` on a VPS to keep it.
+On any host without persistent storage (including Render's free plan) progress resets whenever the service restarts or redeploys, because `storage/lingo.json` is written inside the deployed copy of the repo. Mount a disk at that directory on a paid plan to keep it.
 
 ## Layout
 
@@ -47,7 +63,8 @@ Progress lives in `/app/storage` inside the container. On a host without a persi
 - `src/content.rs` — the course: units, lessons, questions and answer options
 - `src/state.rs` — learner profile, progress rules and JSON persistence
 - `src/pages.rs` — server-rendered HTML for every page
-- `Dockerfile`, `.dockerignore`, `render.yaml` — container image and deploy blueprint
+- `Dockerfile`, `.dockerignore` — image build for container hosts (Render uses the native Rust runtime)
+- `render.yaml` — the Render blueprint: native Rust runtime, build and start commands
 - `public/` — stylesheet, browser scripts and all original artwork and audio
 - `public/terminal.js` — the lesson terminal (persistent Python session, block input, history, Clear)
 - `public/pyodide/` — vendored Pyodide build so Python runs offline in the browser
