@@ -1,0 +1,14 @@
+# Build output
+/target/
+
+# Local learner progress (created on first run)
+/storage/lingo.json
+/storage/lingo.json.tmp
+
+# Local run output and share artefacts
+server.log
+/lingo-web.zip
+/mobile-*.png
+
+# Legacy PHP demo database
+/legacy-php/storage/*.sqlite

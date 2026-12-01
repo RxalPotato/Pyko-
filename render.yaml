@@ -1,0 +1,17 @@
+# Render blueprint: connect this repository on https://render.com, or push it to
+# GitHub and use "New > Blueprint" with this file. Render builds the Dockerfile
+# and gives the service a public https://<name>.onrender.com URL.
+#
+# Render injects PORT itself, so the image only needs the listen address.
+services:
+  - type: web
+    name: lingo
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      - key: BIND_ADDR
+        value: 0.0.0.0
