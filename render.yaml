@@ -1,19 +1,21 @@
 # yaml-language-server: $schema=https://render.com/schema/render.yaml.json
 #
-# Render blueprint: https://render.com → New → Blueprint → pick this repo.
-# Render builds the Dockerfile and serves the app at https://<name>.onrender.com.
+# Render blueprint for the native Rust runtime (the Dockerfile in this repo is
+# only an alternative for hosts that build images). Render injects PORT, so the
+# app listens on 0.0.0.0 as soon as PORT is set; BIND_ADDR pins it explicitly.
 #
-# Render injects PORT itself; the image only needs the listen address, which
-# Dockerfile sets to 0.0.0.0.
+# A service's runtime cannot be changed after creation, so applying this
+# blueprint makes a new service — use it for a fresh deploy, or keep the
+# existing service's Settings page in sync with the commands below.
 services:
   - type: web
     name: lingo
-    runtime: docker
+    runtime: rust
     plan: free
     region: singapore
     branch: main
-    dockerfilePath: ./Dockerfile
-    dockerContext: .
+    buildCommand: cargo build --release --locked
+    startCommand: ./target/release/lingo
     healthCheckPath: /
     autoDeployTrigger: commit
     envVars:
