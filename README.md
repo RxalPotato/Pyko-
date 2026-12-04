@@ -95,4 +95,4 @@ On any host without persistent storage (including Render's free plan) progress r
 
 ## Terms
 - 1. no selling
-- 2. use in good way (for uducation)
+- 2. use in good way (for education)
