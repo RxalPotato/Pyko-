@@ -1,10 +1,15 @@
 //! HTML rendering. Markup and class names match the original PHP views so the
 //! existing stylesheet and artwork carry over unchanged.
 
+use std::cell::RefCell;
+
 use crate::content::{
     answers_for, challenge, course, lessons_for_unit, units_for_course, Lesson, RIVALS,
 };
 use crate::state::{App, MAX_HEARTS, REFILL_COST};
+
+const DESCRIPTION: &str =
+    "เรียน Python แบบโต้ตอบกับ Lingo — บทเรียนสั้น ๆ แบบเกม พร้อมเทอร์มินัลให้ลองเขียนโค้ดได้ทันที";
 
 type Flash = Option<(String, bool)>;
 
@@ -63,15 +68,53 @@ fn app_nav(app: &App, page: &str) -> String {
     )
 }
 
+thread_local! {
+    /// Set once per request thread by the HTTP handler.
+    static ORIGIN: RefCell<String> = RefCell::new(String::new());
+}
+
+/// Records the public origin (`https://lingo.onrender.com`) that absolute URLs
+/// in the page `<head>` are built from. Empty when the request had no `Host`.
+pub fn set_origin(origin: String) {
+    ORIGIN.with(|cell| *cell.borrow_mut() = origin);
+}
+
+/// Link-preview metadata. Crawlers need absolute `og:image`/`og:url`, so those
+/// are only emitted when the request told us its origin.
+fn head_meta(title: &str) -> String {
+    let title = escape(title);
+    let origin = ORIGIN.with(|cell| cell.borrow().clone());
+    let mut out = format!(
+        "<meta name=\"description\" content=\"{DESCRIPTION}\">"
+    );
+    out.push_str(&format!(
+        "<meta property=\"og:type\" content=\"website\"><meta property=\"og:site_name\" content=\"Lingo\"><meta property=\"og:title\" content=\"{title} · Lingo\"><meta property=\"og:description\" content=\"{DESCRIPTION}\">"
+    ));
+    if !origin.is_empty() {
+        out.push_str(&format!(
+            "<meta property=\"og:url\" content=\"{origin}/\"><meta property=\"og:image\" content=\"{origin}/assets/og-cover.jpg\"><meta property=\"og:image:width\" content=\"1392\"><meta property=\"og:image:height\" content=\"752\"><meta property=\"og:image:alt\" content=\"Lingo mascot\">"
+        ));
+    }
+    out.push_str(&format!(
+        "<meta name=\"twitter:card\" content=\"summary_large_image\"><meta name=\"twitter:title\" content=\"{title} · Lingo\"><meta name=\"twitter:description\" content=\"{DESCRIPTION}\">"
+    ));
+    if !origin.is_empty() {
+        out.push_str(&format!(
+            "<meta name=\"twitter:image\" content=\"{origin}/assets/og-cover.jpg\">"
+        ));
+    }
+    out
+}
+
 fn layout(title: &str, app_page: Option<&str>, body: &str, app: &App, flash: &Flash) -> String {
     let mut out = String::new();
     out.push_str(
         "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">",
     );
-    out.push_str(&format!(
-        "<title>{} · Lingo</title><link rel=\"icon\" href=\"/assets/mascot.svg\"><link rel=\"stylesheet\" href=\"/style.css\"></head><body>",
-        escape(title)
-    ));
+    out.push_str(&format!("<title>{} · Lingo</title>", escape(title)));
+    out.push_str(&head_meta(title));
+    out.push_str("<link rel=\"icon\" href=\"/assets/mascot.svg\">");
+    out.push_str("<link rel=\"stylesheet\" href=\"/style.css\"></head><body>");
     match app_page {
         Some(page) => out.push_str(&app_nav(app, page)),
         None => out.push_str(&marketing_nav()),
@@ -181,7 +224,13 @@ pub fn courses(app: &App, flash: &Flash) -> String {
     layout("Courses", Some("courses"), &body, app, flash)
 }
 
-fn lesson_node(app: &App, lesson: &Lesson, index: usize, current: Option<u32>) -> String {
+fn lesson_node(
+    app: &App,
+    lesson: &Lesson,
+    index: usize,
+    current: Option<u32>,
+    skip_target: Option<u32>,
+) -> String {
     let complete = app.is_lesson_complete(lesson.id);
     let is_current = current == Some(lesson.id);
     let locked = !complete && !is_current;
@@ -197,17 +246,32 @@ fn lesson_node(app: &App, lesson: &Lesson, index: usize, current: Option<u32>) -
         classes.push_str(" locked");
     }
 
+    // Only the next locked lesson is a skip entry point: passing that test
+    // unlocks it, so the learner always moves forward. Later locks stay inert.
+    let can_skip = locked && skip_target == Some(lesson.id);
+    if can_skip {
+        classes.push_str(" skip-open");
+    }
+
     let mark = if complete { "✓" } else { "★" };
     let start = if is_current { "<em>Start</em>" } else { "" };
-    let href = if locked {
-        "#".to_string()
+    let (href, hint) = if can_skip {
+        (
+            format!("/?page=skip&id={}", lesson.id),
+            format!("{} \u{2014} ทดสอบข้าม (ต้องได้ 80%)", lesson.title),
+        )
+    } else if locked {
+        ("#".to_string(), lesson.title.to_string())
     } else {
-        format!("/?page=lesson&id={}", lesson.id)
+        (
+            format!("/?page=lesson&id={}", lesson.id),
+            lesson.title.to_string(),
+        )
     };
     format!(
         "<a class=\"{classes}\" style=\"--shift:{}px\" href=\"{href}\" title=\"{}\">{mark}{start}</a>",
         (index % 4) * 18,
-        escape(lesson.title)
+        escape(&hint)
     )
 }
 
@@ -215,6 +279,7 @@ pub fn learn(app: &App, flash: &Flash) -> String {
     let active_course = app.active_course_id.and_then(course);
     let course_title = active_course.map(|c| c.title).unwrap_or("Python");
     let current = app.active_lesson_id();
+    let skip_target = app.skip_target_id();
 
     let mut body = String::from(
         "<div class=\"two-col\"><section class=\"feed\"><div class=\"feed-head\">",
@@ -235,7 +300,7 @@ pub fn learn(app: &App, flash: &Flash) -> String {
             escape(unit.description)
         ));
         for (index, lesson) in lessons_for_unit(unit.id).into_iter().enumerate() {
-            body.push_str(&lesson_node(app, lesson, index, current));
+            body.push_str(&lesson_node(app, lesson, index, current, skip_target));
         }
         body.push_str("</div></section>");
     }
@@ -287,6 +352,60 @@ pub fn lesson_page(app: &App, lesson_id: u32, flash: &Flash) -> Option<String> {
     };
 
     Some(layout(&title, Some("learn"), &body, app, flash))
+}
+
+/// The "test out" gate: a mixed set from this lesson and its unit, all on one
+/// page. 80% or better marks the lesson complete, so the next one unlocks.
+pub fn skip_test(app: &App, lesson_id: u32, flash: &Flash) -> Option<String> {
+    let lesson = crate::content::lesson(lesson_id)?;
+    // Only the next lesson may be tested out of; anything else would complete
+    // a lesson the learner is not on yet.
+    if app.skip_target_id() != Some(lesson_id) {
+        return None;
+    }
+    let questions = crate::content::skip_test_challenges(lesson_id);
+    if questions.is_empty() {
+        return None;
+    }
+    let total = questions.len();
+    let need = crate::content::skip_pass_mark(total);
+
+    let mut body = format!(
+        "<section class=\"quiz skip-test\"><header><a href=\"/?page=learn\">×</a><span class=\"skip-heading\">Test out</span></header><div class=\"skip-intro\"><h1>{}</h1><p class=\"skip-note\">ตอบให้ถูกอย่างน้อย {need} จาก {total} ข้อ (80%) เพื่อผ่านบทนี้ไปบทถัดไป — ถ้ายังไม่ผ่าน กลับไปเรียนบทนี้ได้ตามปกติ</p></div><form method=\"post\" class=\"skip-form\"><input type=\"hidden\" name=\"action\" value=\"skip\"><input type=\"hidden\" name=\"lesson_id\" value=\"{lesson_id}\">",
+        escape(lesson.title)
+    );
+    for (index, question) in questions.iter().enumerate() {
+        let code = match question.code {
+            Some(code) => format!("<pre class=\"code\"><code>{}</code></pre>", escape(code)),
+            None => String::new(),
+        };
+        let mut answers = String::new();
+        for (choice, answer) in answers_for(question.id).into_iter().enumerate() {
+            answers.push_str(&format!(
+                "<label><input required type=\"radio\" name=\"answer_{}\" value=\"{}\"><span><kbd>{}</kbd>{}</span></label>",
+                question.id,
+                answer.id,
+                choice + 1,
+                escape(answer.text)
+            ));
+        }
+        body.push_str(&format!(
+            "<div class=\"question skip-question\"><h1><span class=\"skip-number\">{}/{total}</span>{}</h1>{code}<div class=\"answers\">{answers}</div></div>",
+            index + 1,
+            escape(question.question)
+        ));
+    }
+    body.push_str(
+        "<div class=\"skip-actions\"><button class=\"button blue\">ตรวจคำตอบ</button></div></form></section>",
+    );
+
+    Some(layout(
+        &format!("Test out: {}", lesson.title),
+        Some("learn"),
+        &body,
+        app,
+        flash,
+    ))
 }
 
 pub fn leaderboard(app: &App, flash: &Flash) -> String {

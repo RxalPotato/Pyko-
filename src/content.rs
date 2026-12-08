@@ -586,6 +586,28 @@ pub fn challenges_for_lesson(lesson_id: u32) -> Vec<&'static Challenge> {
         .collect()
 }
 
+/// Questions in a "test out" attempt. The lesson's own questions come first,
+/// then review questions from the same unit, up to this many so the 80% rule
+/// stays meaningful (with three questions it could only be all-or-nothing).
+pub const SKIP_TEST_SIZE: usize = 5;
+
+/// Correct answers needed to pass a test-out attempt: 80%, rounded up.
+pub fn skip_pass_mark(total: usize) -> usize {
+    (80 * total + 99) / 100
+}
+
+pub fn skip_test_challenges(lesson_id: u32) -> Vec<&'static Challenge> {
+    let mut chosen = challenges_for_lesson(lesson_id);
+    if let Some(target) = lesson(lesson_id) {
+        let review = lessons_for_unit(target.unit_id)
+            .into_iter()
+            .filter(|other| other.id != lesson_id)
+            .flat_map(|other| challenges_for_lesson(other.id));
+        chosen.extend(review.take(SKIP_TEST_SIZE.saturating_sub(chosen.len())));
+    }
+    chosen
+}
+
 pub fn challenge(id: u32) -> Option<&'static Challenge> {
     CHALLENGES.iter().find(|c| c.id == id)
 }

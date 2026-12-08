@@ -41,3 +41,23 @@
   .mobile-nav-item.active img{opacity:1}
   .flash{position:static;left:auto;top:auto;transform:none;width:auto;margin:0 0 14px;box-shadow:none;text-align:center}
 }
+
+/* ===== Test out (skip a lesson with an 80% test) ===== */
+.lesson-node.skip-open{pointer-events:auto;cursor:pointer}
+.lesson-node.skip-open:hover{background:#c6c6c6;border-color:#9a9a9a;color:#8a8a8a}
+.skip-test{display:block;min-height:0;padding-bottom:44px}
+.skip-heading{color:var(--muted);text-transform:uppercase;letter-spacing:1px;font-size:13px}
+.skip-intro{width:min(700px,100%);margin:0 auto;padding:4px 0 12px}
+.skip-intro h1{font-size:26px;margin:0 0 10px}
+.skip-note{margin:0;color:var(--muted);font-weight:600;line-height:1.55}
+.skip-form{width:min(700px,100%);margin:0 auto}
+.skip-form .question{width:100%;margin:0;padding:22px 0;border-top:2px solid var(--line)}
+.skip-form .question h1{display:flex;align-items:baseline;gap:10px;margin:0 0 14px;font-size:20px;line-height:1.45}
+.skip-number{flex:none;font-size:13px;color:#afafaf}
+.skip-form .answers{margin-top:16px}
+.skip-actions{padding:8px 0 0;text-align:center}
+.skip-actions .button{min-width:220px}
+/* Phones: put the question number on its own line so the Thai question uses
+   the full width, and let answer tiles grow with their text instead of keeping
+   the 86px quiz height on a five-question page. */
+@media(max-width:480px){.skip-intro h1{font-size:22px}.skip-form .question{padding:18px 0}.skip-form .question h1{display:block;font-size:18px}.skip-number{display:block;margin-bottom:2px;font-size:12px}.skip-form .answers label span{height:auto;min-height:66px}.skip-actions .button{width:100%}}
